@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>果果数数大冒险 (1-100版)</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', 'Microsoft YaHei', sans-serif;
+            background-color: #e0f7fa;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            text-align: center;
+        }
+        #game-container {
+            background-color: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 95%;
+            max-width: 600px;
+            padding: 20px 30px 30px 30px;
+            position: relative;
+        }
+        h1 { color: #ff8a65; font-size: 26px; margin-top: 0; margin-bottom: 10px;}
+        #question-text { font-size: 22px; color: #4db6ac; font-weight: bold; margin-bottom: 5px; }
+        .hint { font-size: 14px; color: #ff9800; margin-bottom: 15px; font-weight: bold; background: #fff3e0; display: inline-block; padding: 5px 15px; border-radius: 20px;}
+        
+        /* 水果展示区 */
+        #image-area {
+            background-color: #fff9c4;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 150px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        /* 十位：篮子 */
+        .basket {
+            background-color: #ffe082;
+            border-radius: 10px;
+            padding: 5px 10px;
+            font-size: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 4px 0 #ffca28;
+        }
+        .basket-label { font-size: 14px; font-weight: bold; color: #d84315; margin-top: -5px; }
+        /* 个位：单个水果 */
+        .single-fruit { font-size: 40px; padding: 5px; }
+
+        /* 选项按钮 */
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .option-btn {
+            background-color: #4fc3f7; color: white; border: none; border-radius: 15px;
+            font-size: 36px; font-weight: bold; padding: 15px; cursor: pointer;
+            box-shadow: 0 6px 0 #0288d1; transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .option-btn:active { transform: translateY(6px); box-shadow: 0 0 0 #0288d1; }
+        .option-btn.wrong { background-color: #e57373; box-shadow: 0 6px 0 #d32f2f; animation: shake 0.4s; }
+        .option-btn.correct { background-color: #81c784; box-shadow: 0 6px 0 #388e3c; animation: bounce 0.5s; }
+
+        /* 结算界面 */
+        #end-screen { display: none; padding: 20px 0;}
+        .paw-patrol-img { font-size: 90px; margin: 10px 0; animation: bounce 2s infinite;}
+        .paw-patrol-text { font-size: 22px; color: #ffb300; font-weight: bold; margin-bottom: 30px; line-height: 1.5;}
+        #restart-btn {
+            background-color: #ffb300; color: white; border: none; border-radius: 10px;
+            font-size: 22px; font-weight: bold; padding: 15px 40px; cursor: pointer; box-shadow: 0 6px 0 #ff8f00;
+        }
+        #restart-btn:active { transform: translateY(6px); box-shadow: 0 0 0 #ff8f00; }
+
+        /* 动画 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25%, 75% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 游戏进行界面 -->
+    <div id="play-screen">
+        <h1>🌟 果果数数大冒险 🌟</h1>
+        <div id="question-text">找一找，一共有几个水果？</div>
+        <div class="hint">💡 提示：1个大篮子 🧺 = 10个</div>
+        <div id="image-area"></div>
+        <div class="options" id="options-area"></div>
+    </div>
+
+    <!-- 游戏结束结算界面 -->
+    <div id="end-screen">
+        <h1 style="font-size: 32px;">🎉 闯关大成功！ 🎉</h1>
+        <div class="paw-patrol-img" id="dog-img">🐶</div>
+        <div class="paw-patrol-text" id="dog-text"></div>
+        <button id="restart-btn" onclick="startGame()">再玩一次</button>
+    </div>
+</div>
+
+<script>
+    // 水果库
+    const fruitsPool = ['🍎', '🍌', '🍓', '🍉', '🍇', '🍒', '🍑', '🍍', '🥝', '🍊'];
+    
+    // 汪汪队角色语录
+    const pawPatrol = [
+        { icon: '🐶🚓', name: '阿奇', text: '“包在阿奇身上！你真是个数数小天才，继续保持哦！”' },
+        { icon: '🐶🚒', name: '毛毛', text: '“我火力全开！你今天表现得太棒啦，给你一个大大的赞！”' },
+        { icon: '🐶🚁', name: '天天', text: '“狗狗要飞上天啦！你太聪明了，和天天一起飞向下一关吧！”' },
+        { icon: '🐶🚜', name: '小砾', text: '“小砾往前冲！你的答案比肉骨头还要完美！”' },
+        { icon: '🐶♻️', name: '灰灰', text: '“绿色代表环保！你把数字都找出来了，真厉害！”' },
+        { icon: '🐶🚤', name: '路马', text: '“开始行动！你在数字海洋里游得真棒！”' }
+    ];
+
+    let currentQuestion = {};
+    let questionsAnswered = 0;
+    const totalQuestionsPerRound = 5; // 每局5道题
+
+    // 简易音效生成器
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        if (type === 'correct') {
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
+            oscillator.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.3);
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.3);
+        } else if (type === 'wrong') {
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(150, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.3);
+        }
+    }
+
+    // 随机生成一道 1-100 的题目
+    function generateRandomQuestion() {
+        const fruit = fruitsPool[Math.floor(Math.random() * fruitsPool.length)];
+        const count = Math.floor(Math.random() * 100) + 1; // 1 到 100 随机
+        
+        // 生成4个不同的选项（包含正确答案）
+        let optionsSet = new Set([count]);
+        while(optionsSet.size < 4) {
+            // 生成干扰项：在正确答案附近随机加减，或者个位十位弄混
+            let offset = Math.floor(Math.random() * 21) - 10; // -10 到 +10
+            let wrongAnswer = count + offset;
+            
+            // 确保干扰项在 1-100 之间，且不等于正确答案
+            if (wrongAnswer >= 1 && wrongAnswer <= 100 && wrongAnswer !== count) {
+                optionsSet.add(wrongAnswer);
+            } else {
+                // 如果超界，随便给个 1-100 的数
+                optionsSet.add(Math.floor(Math.random() * 100) + 1);
+            }
+        }
+        
+        return {
+            fruit: fruit,
+            count: count,
+            options: Array.from(optionsSet).sort(() => Math.random() - 0.5) // 打乱选项顺序
+        };
+    }
+
+    // 初始化/重新开始游戏
+    function startGame() {
+        questionsAnswered = 0;
+        document.getElementById('end-screen').style.display = 'none';
+        document.getElementById('play-screen').style.display = 'block';
+        nextQuestion();
+    }
+
+    // 加载下一题
+    function nextQuestion() {
+        currentQuestion = generateRandomQuestion();
+        const count = currentQuestion.count;
+        const fruit = currentQuestion.fruit;
+
+        document.getElementById('question-text').innerText = `第 ${questionsAnswered + 1}/${totalQuestionsPerRound} 题：有几个 ${fruit} ？`;
+
+        // 渲染画面（十位变篮子，个位变单个）
+        const tens = Math.floor(count / 10);
+        const ones = count % 10;
+        
+        let visualHTML = '';
+        // 画篮子
+        for(let i = 0; i < tens; i++) {
+            visualHTML += `<div class="basket">🧺<div class="basket-label">10个</div></div>`;
+        }
+        // 画单个水果
+        for(let i = 0; i < ones; i++) {
+            visualHTML += `<div class="single-fruit">${fruit}</div>`;
+        }
+        document.getElementById('image-area').innerHTML = visualHTML;
+
+        // 渲染选项
+        const optionsArea = document.getElementById('options-area');
+        optionsArea.innerHTML = '';
+        currentQuestion.options.forEach(num => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = num;
+            btn.onclick = () => checkAnswer(btn, num, count);
+            optionsArea.appendChild(btn);
+        });
+    }
+
+    // 检查答案
+    function checkAnswer(btn, selected, correct) {
+        if (selected === correct) {
+            playSound('correct');
+            btn.classList.add('correct');
+            // 答对后延迟0.8秒
+            setTimeout(() => {
+                questionsAnswered++;
+                if (questionsAnswered < totalQuestionsPerRound) {
+                    nextQuestion();
+                } else {
+                    showEndScreen();
+                }
+            }, 800);
+        } else {
+            playSound('wrong');
+            btn.classList.add('wrong');
+            // 答错后移除错误样式，允许继续点击
+            setTimeout(() => {
+                btn.classList.remove('wrong');
+            }, 400);
+        }
+    }
+
+    // 显示结算界面 (汪汪队出场)
+    function showEndScreen() {
+        document.getElementById('play-screen').style.display = 'none';
+        document.getElementById('end-screen').style.display = 'block';
+        
+        // 随机抽取一个汪汪队角色
+        const randomDog = pawPatrol[Math.floor(Math.random() * pawPatrol.length)];
+        document.getElementById('dog-img').innerText = randomDog.icon;
+        document.getElementById('dog-text').innerHTML = `${randomDog.name} 说：<br>${randomDog.text}`;
+    }
+
+    // 启动游戏
+    startGame();
+</script>
+
+</body>
+</html>
